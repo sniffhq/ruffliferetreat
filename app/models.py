@@ -331,9 +331,10 @@ class Boarding(db.Model):
     status = db.Column(db.String(20), default='active')  # active, completed, cancelled
     
     # Timestamps
-    created_at = db.Column(db.DateTime, default=datetime.now)
-    completed_at = db.Column(db.DateTime)
-    payment_id   = db.Column(db.Integer, db.ForeignKey('payment.id'), nullable=True)
+    created_at        = db.Column(db.DateTime, default=datetime.now)
+    completed_at      = db.Column(db.DateTime)
+    payment_id        = db.Column(db.Integer, db.ForeignKey('payment.id'), nullable=True)
+    sms_reminder_sent = db.Column(db.Boolean, default=False, nullable=False, server_default='0')
     
     # Relationships
     pet = db.relationship('Pet', backref=db.backref('boarding_reservations', lazy=True))

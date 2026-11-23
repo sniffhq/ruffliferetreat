@@ -121,7 +121,18 @@
                                             </div>
                                             <div class="text-muted small">
                                                 {{ b.pet.name }} &bull;
-                                                {{ b.check_in_date.strftime('%b %d') }} → {{ b.check_out_date.strftime('%b %d') }}
+                                                Drop-off {{ b.check_in_date.strftime('%b %d') }}
+                                                {% if b.check_in_time %}
+                                                  {% set _h = b.check_in_time[:2]|int %}
+                                                  {% set _m = b.check_in_time[3:] %}
+                                                  at {{ (12 if _h % 12 == 0 else _h % 12) }}:{{ _m }} {{ 'AM' if _h < 12 else 'PM' }}
+                                                {% endif %}
+                                                → Pick-up {{ b.check_out_date.strftime('%b %d') }}
+                                                {% if b.check_out_time %}
+                                                  {% set _h2 = b.check_out_time[:2]|int %}
+                                                  {% set _m2 = b.check_out_time[3:] %}
+                                                  by {{ (12 if _h2 % 12 == 0 else _h2 % 12) }}:{{ _m2 }} {{ 'AM' if _h2 < 12 else 'PM' }}
+                                                {% endif %}
                                             </div>
                                         </div>
                                         <div class="d-flex align-items-center gap-2 flex-shrink-0">

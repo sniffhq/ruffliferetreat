@@ -6699,6 +6699,203 @@ def sms_broadcast():
 
 
 # ============================================================
+# BOARDING SMS REMINDERS
+# ============================================================
+
+@bp.route('/boarding/send-reminders', methods=['POST'])
+@login_required
+@admin_required
+def send_boarding_reminders():
+    """
+    Send SMS reminders to customers whose boarding check-in is 6–7 hours away.
+    Designed to be called once per hour by Windows Task Scheduler (or similar).
+    Uses a secret key so it can also be called headlessly without a session cookie.
+    """
+    from app.models import Boarding
+    from app.sms_service import _normalize_phone
+    from datetime import datetime as _dt, timedelta as _td, date as _date
+    from twilio.rest import Client
+
+    now        = _dt.now()
+    window_lo  = now + _td(hours=6)
+    window_hi  = now + _td(hours=7)
+    today      = _date.today()
+    tomorrow   = today + _td(days=1)
+
+    # Find boardings whose drop-off falls in the 6–7 hour window and whose
+    # reminder hasn't been sent yet.
+    candidates = Boarding.query.filter(
+        Boarding.status == 'scheduled',
+        Boarding.sms_reminder_sent == False,
+        Boarding.check_in_date.in_([today, tomorrow]),
+    ).all()
+
+    sent = 0
+    skipped = 0
+    for b in candidates:
+        if not b.check_in_time:
+            skipped += 1
+            continue
+
+        # Build a datetime for the check-in and test it against the window
+        try:
+            checkin_dt = _dt.combine(b.check_in_date,
+                                     _dt.strptime(b.check_in_time, '%H:%M').time())
+        except ValueError:
+            skipped += 1
+            continue
+
+        if not (window_lo <= checkin_dt <= window_hi):
+            skipped += 1
+            continue
+
+        customer = b.user
+        if not customer or not customer.phone:
+            skipped += 1
+            b.sms_reminder_sent = True  # mark so we don't keep retrying
+            continue
+
+        pet_name   = b.pet.name if b.pet else 'your pet'
+        time_label = _dt.strptime(b.check_in_time, '%H:%M').strftime('%-I:%M %p')
+        body = (
+            f"Hi {customer.first_name}! Just a reminder that {pet_name}'s "
+            f"boarding drop-off at Ruff Life Retreat is today at {time_label}. "
+            f"We're looking forward to seeing you! Questions? Call (912) 648-2295."
+        )
+
+        try:
+            account_sid = current_app.config.get('TWILIO_ACCOUNT_SID')
+            auth_token  = current_app.config.get('TWILIO_AUTH_TOKEN')
+            from_number = current_app.config.get('TWILIO_PHONE_NUMBER')
+            to_e164     = _normalize_phone(customer.phone)
+
+            if not to_e164:
+                skipped += 1
+                b.sms_reminder_sent = True
+                continue
+
+            client  = Client(account_sid, auth_token)
+            msg     = client.messages.create(body=body, from_=from_number, to=to_e164)
+
+            from app.models import SmsMessage
+            log = SmsMessage(
+                user_id     = customer.id,
+                direction   = 'outbound',
+                from_number = from_number,
+                to_number   = to_e164,
+                body        = body,
+                twilio_sid  = msg.sid,
+                is_read     = True,
+            )
+            db.session.add(log)
+            b.sms_reminder_sent = True
+            sent += 1
+
+        except Exception as e:
+            current_app.logger.error(f'Boarding reminder SMS failed for boarding {b.id}: {e}')
+            skipped += 1
+
+    db.session.commit()
+
+    try:
+        from app.audit_service import audit
+        audit('sms.boarding_reminders', 'sms', None, 'reminders',
+              f'Boarding reminders run: {sent} sent, {skipped} skipped')
+    except Exception:
+        pass
+
+    return {'ok': True, 'sent': sent, 'skipped': skipped}, 200
+
+
+# Headless endpoint — called by Windows Task Scheduler with a secret key,
+# no login session required.
+@bp.route('/boarding/send-reminders-auto', methods=['POST'])
+def send_boarding_reminders_auto():
+    """
+    Same logic as send_boarding_reminders but authenticated by a secret key
+    so Windows Task Scheduler can call it without a browser session.
+    """
+    import os
+    secret = current_app.config.get('REMINDER_SECRET', '')
+    if not secret or request.headers.get('X-Reminder-Secret') != secret:
+        return {'ok': False, 'error': 'Unauthorized'}, 403
+
+    # Delegate to the main logic by temporarily faking admin context
+    from app.models import Boarding
+    from app.sms_service import _normalize_phone
+    from datetime import datetime as _dt, timedelta as _td, date as _date
+    from twilio.rest import Client
+
+    now       = _dt.now()
+    window_lo = now + _td(hours=6)
+    window_hi = now + _td(hours=7)
+    today     = _date.today()
+    tomorrow  = today + _td(days=1)
+
+    candidates = Boarding.query.filter(
+        Boarding.status == 'scheduled',
+        Boarding.sms_reminder_sent == False,
+        Boarding.check_in_date.in_([today, tomorrow]),
+    ).all()
+
+    sent = skipped = 0
+    for b in candidates:
+        if not b.check_in_time:
+            skipped += 1
+            continue
+        try:
+            checkin_dt = _dt.combine(b.check_in_date,
+                                     _dt.strptime(b.check_in_time, '%H:%M').time())
+        except ValueError:
+            skipped += 1
+            continue
+        if not (window_lo <= checkin_dt <= window_hi):
+            skipped += 1
+            continue
+
+        customer = b.user
+        if not customer or not customer.phone:
+            b.sms_reminder_sent = True
+            skipped += 1
+            continue
+
+        pet_name   = b.pet.name if b.pet else 'your pet'
+        time_label = _dt.strptime(b.check_in_time, '%H:%M').strftime('%-I:%M %p')
+        body = (
+            f"Hi {customer.first_name}! Just a reminder that {pet_name}'s "
+            f"boarding drop-off at Ruff Life Retreat is today at {time_label}. "
+            f"We're looking forward to seeing you! Questions? Call (912) 648-2295."
+        )
+        try:
+            to_e164 = _normalize_phone(customer.phone)
+            if not to_e164:
+                b.sms_reminder_sent = True
+                skipped += 1
+                continue
+            client = Client(current_app.config.get('TWILIO_ACCOUNT_SID'),
+                            current_app.config.get('TWILIO_AUTH_TOKEN'))
+            msg    = client.messages.create(
+                body=body,
+                from_=current_app.config.get('TWILIO_PHONE_NUMBER'),
+                to=to_e164,
+            )
+            from app.models import SmsMessage
+            db.session.add(SmsMessage(
+                user_id=customer.id, direction='outbound',
+                from_number=current_app.config.get('TWILIO_PHONE_NUMBER'),
+                to_number=to_e164, body=body, twilio_sid=msg.sid, is_read=True,
+            ))
+            b.sms_reminder_sent = True
+            sent += 1
+        except Exception as e:
+            current_app.logger.error(f'Auto reminder failed boarding {b.id}: {e}')
+            skipped += 1
+
+    db.session.commit()
+    return {'ok': True, 'sent': sent, 'skipped': skipped}, 200
+
+
+# ============================================================
 # KNOWLEDGE BASE
 # ============================================================
 
