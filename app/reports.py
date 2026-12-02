@@ -126,8 +126,13 @@ def vaccination_status_report():
         filtered_data = {}
         for pet_id, data in pet_vaccination_data.items():
             if status_filter == 'expired' and data['has_expired']:
+                # Only show the expired records for this pet
+                data['vaccinations'] = [v for v in data['vaccinations'] if v['is_expired']]
                 filtered_data[pet_id] = data
             elif status_filter == 'expiring' and data['has_expiring']:
+                # Only show the expiring-soon records for this pet
+                data['vaccinations'] = [v for v in data['vaccinations']
+                                        if not v['is_expired'] and v['days_until_expiration'] <= days_threshold]
                 filtered_data[pet_id] = data
             elif status_filter == 'current' and not data['has_expired'] and not data['has_expiring']:
                 filtered_data[pet_id] = data
