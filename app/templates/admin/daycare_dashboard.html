@@ -286,7 +286,7 @@
                             <td>
                                 <strong>{{ attendance.enrollment.pet.name }}</strong>
                                 {% if attendance.enrollment.is_walkin %}<span class="badge ms-1" style="background:#f97316;color:#fff;font-size:0.7rem;"><i class="fas fa-calendar-check me-1"></i>Regular Daycare</span>{% endif %}
-                                {% if attendance.enrollment.pet.vacc_expiring_soon %}<span class="badge bg-warning text-dark ms-1" title="Vaccination expiring within 60 days"><i class="fas fa-exclamation-triangle"></i></span>{% endif %}
+                                {% if attendance.enrollment.pet.vacc_expiring_soon %}<span class="badge bg-warning text-dark ms-1" title="Vaccination expired or expiring soon"><i class="fas fa-exclamation-triangle"></i></span>{% endif %}
                                 {% if attendance.addons %}<br><span class="badge bg-secondary mt-1" style="font-size:0.75rem;"><i class="fas fa-plus-circle me-1"></i>{{ attendance.addons|replace('Add-ons: ', '') }}</span>{% endif %}
                             </td>
                             <td>{{ attendance.enrollment.pet.owner.first_name }} {{ attendance.enrollment.pet.owner.last_name }}</td>

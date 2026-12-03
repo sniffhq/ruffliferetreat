@@ -453,11 +453,12 @@ document.addEventListener('DOMContentLoaded', function() {
                     </div>
                     {% endif %}
                     {% if pet.vacc_expiring_soon %}
-                    <div class="alert alert-warning d-flex align-items-center justify-content-between mb-3" role="alert">
+                    {% set has_expired_vacc = pet.vacc_expiring_records | selectattr('is_expired') | list %}
+                    <div class="alert {{ 'alert-danger' if has_expired_vacc else 'alert-warning' }} d-flex align-items-center justify-content-between mb-3" role="alert">
                         <div>
                             <i class="fas fa-exclamation-triangle me-2"></i>
-                            <strong>Vaccination expiring within 60 days</strong> —
-                            {% for r in pet.vacc_expiring_records %}{{ r.vaccine_name }} ({{ r.days_until_expiration }}d){% if not loop.last %}, {% endif %}{% endfor %}
+                            <strong>{{ 'Vaccination Expired' if has_expired_vacc else 'Vaccination expiring within 60 days' }}</strong> —
+                            {% for r in pet.vacc_expiring_records %}{{ r.vaccine_name }} ({{ 'EXPIRED' if r.is_expired else r.days_until_expiration ~ 'd' }}){% if not loop.last %}, {% endif %}{% endfor %}
                         </div>
                         <form method="POST" action="{{ url_for('admin.acknowledge_vacc_alert', pet_id=pet.id) }}" class="ms-3 mb-0">
                             <button type="submit" class="btn btn-sm btn-warning fw-bold">

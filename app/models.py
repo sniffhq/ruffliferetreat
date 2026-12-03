@@ -140,21 +140,19 @@ class Pet(db.Model):
 
     @property
     def vacc_expiring_soon(self):
-        """True if any active vaccination expires within 60 days and alert hasn't been acknowledged."""
+        """True if any vaccination is expired OR expiring within 60 days, and alert hasn't been acknowledged."""
         if self.vacc_alert_acknowledged:
             return False
-        today = datetime.now().date()
         for rec in self.vaccination_records:
-            if not rec.is_expired and rec.days_until_expiration <= 60:
+            if rec.is_expired or rec.days_until_expiration <= 60:
                 return True
         return False
 
     @property
     def vacc_expiring_records(self):
-        """Return vaccination records expiring within 60 days (not yet expired)."""
-        today = datetime.now().date()
+        """Return vaccination records that are expired or expiring within 60 days."""
         return [r for r in self.vaccination_records
-                if not r.is_expired and r.days_until_expiration <= 60]
+                if r.is_expired or r.days_until_expiration <= 60]
 
     # Relationships
     owner = db.relationship('User', back_populates='pets')
