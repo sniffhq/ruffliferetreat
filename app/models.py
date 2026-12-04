@@ -372,6 +372,9 @@ class VaccinationRecord(db.Model):
     lot_number = db.Column(db.String(50))
     notes = db.Column(db.Text)
     document_path = db.Column(db.String(255))  # Path to uploaded certificate
+    # Customer-entered vet appointment for renewal
+    vet_appt_date = db.Column(db.Date, nullable=True)
+    vet_appt_note = db.Column(db.String(255), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.now)
     updated_at = db.Column(db.DateTime, default=datetime.now, onupdate=datetime.now)
     

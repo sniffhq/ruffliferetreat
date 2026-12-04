@@ -477,12 +477,13 @@ document.addEventListener('DOMContentLoaded', function() {
                     {% if pet.vaccination_records %}
                     <table class="table table-hover mb-0" style="font-size:0.875rem;">
                         <thead class="table-light">
-                            <tr><th>Vaccine</th><th>Date Given</th><th>Expires</th><th>Vet/Clinic</th><th>Status</th><th></th></tr>
+                            <tr><th>Vaccine</th><th>Date Given</th><th>Expires</th><th>Vet/Clinic</th><th>Status</th><th>Vet Appt</th><th></th></tr>
                         </thead>
                         <tbody>
                             {% for vax in pet.vaccination_records|sort(attribute='expiration_date') %}
                             {% set today = now.date() %}
                             {% set days_left = (vax.expiration_date - today).days if vax.expiration_date else 999 %}
+                            {% set appt_stale = vax.vet_appt_date and vax.vet_appt_date < today %}
                             <tr style="cursor:pointer;"
                                 data-bs-toggle="modal"
                                 data-bs-target="#viewVaxModal{{ vax.id }}">
@@ -497,6 +498,20 @@ document.addEventListener('DOMContentLoaded', function() {
                                         <span class="badge bg-warning text-dark">Expiring Soon</span>
                                     {% else %}
                                         <span class="badge bg-success">Current</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if vax.vet_appt_date and not appt_stale %}
+                                        <span class="badge bg-success" title="{{ vax.vet_appt_note or '' }}" style="font-size:0.75rem;">
+                                            <i class="fas fa-calendar-check me-1"></i>{{ vax.vet_appt_date.strftime('%m/%d/%Y') }}
+                                        </span>
+                                        {% if vax.vet_appt_note %}<div class="text-muted" style="font-size:0.75rem;">{{ vax.vet_appt_note }}</div>{% endif %}
+                                    {% elif vax.vet_appt_date and appt_stale %}
+                                        <span class="badge bg-secondary" style="font-size:0.75rem;" title="Appointment date passed — no new record uploaded yet">
+                                            <i class="fas fa-clock me-1"></i>Stale ({{ vax.vet_appt_date.strftime('%m/%d') }})
+                                        </span>
+                                    {% else %}
+                                        <span class="text-muted small">—</span>
                                     {% endif %}
                                 </td>
                                 <td onclick="event.stopPropagation();">

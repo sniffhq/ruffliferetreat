@@ -55,6 +55,7 @@ def get_expiring_vaccinations(app):
                 'owner_id':        owner.id if owner else None,
                 'owner_first':     owner.first_name if owner else '',
                 'sms_opt_in':      getattr(owner, 'sms_opt_in', False) if owner else False,
+                'vet_appt_date':   record.vet_appt_date,
             })
 
         for item in serialised:
@@ -63,6 +64,24 @@ def get_expiring_vaccinations(app):
                     results[threshold].append(item)
 
         return results
+
+
+def _has_valid_vet_appt(record, today):
+    """
+    Returns True if the customer has a vet appointment scheduled
+    that is still in the future (not stale) and before the expiration date.
+    A stale appointment (date has passed but record not yet updated) resumes alerts.
+    """
+    appt = record.vet_appt_date
+    if not appt:
+        return False
+    # Stale: appt date has already passed
+    if appt < today:
+        return False
+    # Appt must be before or on the expiration date to be meaningful
+    if record.expiration_date and appt > record.expiration_date:
+        return False
+    return True
 
 
 def send_staff_alert(app, threshold, records):
@@ -99,11 +118,23 @@ def send_customer_alerts(app, threshold, records):
     with app.app_context():
         from app.sms_service import _send
 
-        # Group by owner so one customer with multiple pets gets one message
+        # Group by owner so one customer with multiple pets gets one message.
+        # For the 7-day threshold, skip records where the customer already has
+        # a valid (non-stale) vet appointment scheduled.
         owner_records = {}
         for rec in records:
             if not rec['owner_phone'] or not rec['sms_opt_in']:
                 continue
+            if threshold == 7 and rec.get('vet_appt_date'):
+                appt      = rec['vet_appt_date']
+                exp_date  = rec['expiration_date']
+                appt_ok   = (appt >= date.today()) and (not exp_date or appt <= exp_date)
+                if appt_ok:
+                    logger.info(
+                        f"Suppressed 7-day alert for {rec['pet_name']} "
+                        f"({rec['vaccine_name']}) — vet appt on file: {appt}"
+                    )
+                    continue
             owner_records.setdefault(rec['owner_id'], [])
             owner_records[rec['owner_id']].append(rec)
 

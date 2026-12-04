@@ -1155,6 +1155,39 @@ def available_times():
     return json.dumps(result), 200, {'Content-Type': 'application/json'}
 
 
+@bp.route('/pets/<int:pet_id>/vaccinations/<int:record_id>/vet-appt', methods=['POST'])
+@login_required
+def save_vet_appt(pet_id, record_id):
+    """Customer saves a scheduled vet appointment date for a vaccination record."""
+    from app.models import VaccinationRecord, Pet
+    from datetime import datetime as _dt
+
+    pet = Pet.query.get_or_404(pet_id)
+    if pet.user_id != current_user.id:
+        return {'ok': False, 'error': 'Forbidden'}, 403
+
+    rec = VaccinationRecord.query.get_or_404(record_id)
+    if rec.pet_id != pet_id:
+        return {'ok': False, 'error': 'Not found'}, 404
+
+    data = request.get_json(silent=True) or {}
+    appt_str = data.get('vet_appt_date', '').strip()
+    note     = data.get('vet_appt_note', '').strip()
+
+    if appt_str:
+        try:
+            rec.vet_appt_date = _dt.strptime(appt_str, '%Y-%m-%d').date()
+        except ValueError:
+            return {'ok': False, 'error': 'Invalid date format'}, 400
+    else:
+        rec.vet_appt_date = None  # allow clearing
+
+    rec.vet_appt_note = note or None
+    db.session.commit()
+
+    return {'ok': True, 'vet_appt_date': appt_str, 'vet_appt_note': rec.vet_appt_note}
+
+
 @bp.route('/pets/<int:pet_id>/vaccinations/ocr', methods=['POST'])
 @login_required
 def ocr_vaccination_record(pet_id):
