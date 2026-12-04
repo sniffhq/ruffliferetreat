@@ -153,68 +153,6 @@
                     </div>
                     {% endif %}
 
-                    <!-- Vet Appointment Modal -->
-                    <div class="modal fade" id="vetApptModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
-                      <div class="modal-dialog modal-sm">
-                        <div class="modal-content">
-                          <div class="modal-header py-2">
-                            <h6 class="modal-title"><i class="fas fa-calendar-check me-2 text-success"></i>Schedule Vet Appointment</h6>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                          </div>
-                          <div class="modal-body">
-                            <p class="text-muted small mb-3" id="vetApptVaccineName"></p>
-                            <div class="mb-3">
-                              <label class="form-label fw-bold small">Appointment Date</label>
-                              <input type="date" id="vetApptDate" class="form-control form-control-sm">
-                            </div>
-                            <div class="mb-2">
-                              <label class="form-label fw-bold small">Note <span class="text-muted fw-normal">(optional)</span></label>
-                              <input type="text" id="vetApptNote" class="form-control form-control-sm"
-                                     placeholder="e.g. Dr. Smith at 2pm">
-                            </div>
-                            <div id="vetApptError" class="text-danger small mt-2" style="display:none;"></div>
-                          </div>
-                          <div class="modal-footer py-2">
-                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                            <button type="button" class="btn btn-success btn-sm" id="vetApptSaveBtn">Save</button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <script>
-                    var _vetApptRecordId = null;
-                    var _vetApptModal = null;
-                    function openVetApptModal(recordId, vaccineName, currentDate, currentNote) {
-                        _vetApptRecordId = recordId;
-                        document.getElementById('vetApptVaccineName').textContent = vaccineName + ' — enter your scheduled vet appointment date below.';
-                        document.getElementById('vetApptDate').value = currentDate || '';
-                        document.getElementById('vetApptNote').value = currentNote || '';
-                        document.getElementById('vetApptError').style.display = 'none';
-                        if (!_vetApptModal) {
-                            _vetApptModal = new bootstrap.Modal(document.getElementById('vetApptModal'));
-                        }
-                        _vetApptModal.show();
-                    }
-                    document.getElementById('vetApptSaveBtn').addEventListener('click', function() {
-                        var date = document.getElementById('vetApptDate').value;
-                        var note = document.getElementById('vetApptNote').value;
-                        var errEl = document.getElementById('vetApptError');
-                        if (!date) { errEl.textContent = 'Please select an appointment date.'; errEl.style.display = ''; return; }
-                        fetch('/customer/pets/{{ pet.id }}/vaccinations/' + _vetApptRecordId + '/vet-appt', {
-                            method: 'POST',
-                            headers: {'Content-Type': 'application/json'},
-                            body: JSON.stringify({vet_appt_date: date, vet_appt_note: note})
-                        })
-                        .then(function(r) { return r.json(); })
-                        .then(function(data) {
-                            if (data.ok) { window.location.reload(); }
-                            else { errEl.textContent = data.error || 'Something went wrong.'; errEl.style.display = ''; }
-                        })
-                        .catch(function() { errEl.textContent = 'Connection error. Please try again.'; errEl.style.display = ''; });
-                    });
-                    </script>
-
                     <!-- Add new vaccination records -->
                     <label class="form-label fw-bold">Add New Vaccination Record(s)</label>
 
@@ -325,6 +263,72 @@
         </div>
     </div>
 </div>
+
+<!-- Vet Appointment Modal — outside the form so Bootstrap can manage it cleanly -->
+<div class="modal fade" id="vetApptModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title"><i class="fas fa-calendar-check me-2 text-success"></i>Schedule Vet Appointment</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3" id="vetApptVaccineName"></p>
+        <div class="mb-3">
+          <label class="form-label fw-bold small">Appointment Date</label>
+          <input type="date" id="vetApptDate" class="form-control form-control-sm">
+        </div>
+        <div class="mb-2">
+          <label class="form-label fw-bold small">Note <span class="text-muted fw-normal">(optional)</span></label>
+          <input type="text" id="vetApptNote" class="form-control form-control-sm" placeholder="e.g. Dr. Smith at 2pm">
+        </div>
+        <div id="vetApptError" class="text-danger small mt-2" style="display:none;"></div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-success btn-sm" id="vetApptSaveBtn">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+var _vetApptRecordId = null;
+var _vetApptModal = null;
+function openVetApptModal(recordId, vaccineName, currentDate, currentNote) {
+    _vetApptRecordId = recordId;
+    document.getElementById('vetApptVaccineName').textContent = vaccineName + ' — enter your scheduled vet appointment date below.';
+    document.getElementById('vetApptDate').value = currentDate || '';
+    document.getElementById('vetApptNote').value = currentNote || '';
+    document.getElementById('vetApptError').style.display = 'none';
+    if (!_vetApptModal) {
+        _vetApptModal = new bootstrap.Modal(document.getElementById('vetApptModal'), {
+            backdrop: 'static',
+            keyboard: false
+        });
+    }
+    _vetApptModal.show();
+}
+document.addEventListener('DOMContentLoaded', function() {
+    document.getElementById('vetApptSaveBtn').addEventListener('click', function() {
+        var date = document.getElementById('vetApptDate').value;
+        var note = document.getElementById('vetApptNote').value;
+        var errEl = document.getElementById('vetApptError');
+        if (!date) { errEl.textContent = 'Please select an appointment date.'; errEl.style.display = ''; return; }
+        fetch('/customer/pets/{{ pet.id }}/vaccinations/' + _vetApptRecordId + '/vet-appt', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({vet_appt_date: date, vet_appt_note: note})
+        })
+        .then(function(r) { return r.json(); })
+        .then(function(data) {
+            if (data.ok) { window.location.reload(); }
+            else { errEl.textContent = data.error || 'Something went wrong.'; errEl.style.display = ''; }
+        })
+        .catch(function() { errEl.textContent = 'Connection error. Please try again.'; errEl.style.display = ''; });
+    });
+});
+</script>
 
 <style>
 .section-header {
