@@ -315,6 +315,31 @@
                     </div>
                 </div>
             </div>
+            <!-- Duplicate Vaccinations -->
+            <div class="card shadow-sm mb-3">
+                <div class="card-header py-2 px-3 d-flex justify-content-between align-items-center" style="background:#1a1a2e;">
+                    <strong class="text-white"><i class="fas fa-syringe me-2"></i>Duplicate Vaccination Records</strong>
+                    <a href="{{ url_for('admin.vacc_duplicates') }}" class="btn btn-sm btn-outline-light py-0 px-2" style="font-size:0.78rem;">
+                        <i class="fas fa-external-link-alt me-1"></i>Review
+                        {% if vacc_dup_count > 0 %}
+                        <span class="badge bg-danger ms-1">{{ vacc_dup_count }}</span>
+                        {% else %}
+                        <span class="badge bg-success ms-1">✓</span>
+                        {% endif %}
+                    </a>
+                </div>
+                <div class="card-body py-2 px-3">
+                    <p class="text-muted small mb-0">
+                        {% if vacc_dup_count > 0 %}
+                        <i class="fas fa-exclamation-triangle text-warning me-1"></i>
+                        <strong>{{ vacc_dup_count }} pet{{ 's' if vacc_dup_count != 1 else '' }}</strong> have duplicate vaccination records. Click <strong>Review</strong> to remove outdated entries.
+                        {% else %}
+                        <i class="fas fa-check-circle text-success me-1"></i>No duplicate vaccination records found. All pets have clean records.
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+
             <!-- Blackout Dates -->
             <div class="card shadow-sm mb-3">
                 <div class="card-header py-2 px-3" style="background:#1a1a2e;">

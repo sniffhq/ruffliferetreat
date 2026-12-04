@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Duplicate Vaccination Records{% endblock %}
+{% block content %}
+<div class="container-fluid mt-4" style="max-width:1100px;">
+
+  <!-- Header -->
+  <div class="d-flex justify-content-between align-items-start mb-3">
+    <div>
+      <h3 class="mb-1"><i class="fas fa-syringe me-2" style="color:#1a1a2e;"></i>Duplicate Vaccination Records</h3>
+      <div class="text-muted small">Pets listed below have more than one record for the same vaccine. Review each group and remove the outdated record. The newest expiration date is highlighted.</div>
+    </div>
+    <a href="{{ url_for('admin.business_settings') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="fas fa-arrow-left me-1"></i>Back to Settings
+    </a>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ category }} alert-dismissible fade show py-2" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endwith %}
+
+  {% if total == 0 %}
+  <!-- Clean state -->
+  <div class="card border-0 shadow-sm text-center py-5">
+    <div class="card-body">
+      <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+      <h5 class="text-success mb-1">All Clear!</h5>
+      <p class="text-muted mb-0">No duplicate vaccination records found across any pets.</p>
+    </div>
+  </div>
+
+  {% else %}
+  <!-- Summary badge -->
+  <div class="alert alert-warning d-flex align-items-center gap-2 py-2 mb-4">
+    <i class="fas fa-exclamation-triangle"></i>
+    <span><strong>{{ total }} pet{{ 's' if total != 1 else '' }}</strong> with duplicate vaccination records. Remove the outdated record from each group below.</span>
+  </div>
+
+  <!-- Duplicate groups -->
+  {% for group in duplicate_groups %}
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-header py-2 px-3 d-flex justify-content-between align-items-center" style="background:#1a1a2e;">
+      <div>
+        <strong class="text-white me-2">{{ group.pet.name }}</strong>
+        <span class="text-white-50 small">{{ group.pet.breed or '' }}</span>
+      </div>
+      <span class="text-white-50 small">
+        {% if group.owner %}{{ group.owner.first_name }} {{ group.owner.last_name }}{% endif %}
+      </span>
+    </div>
+    <div class="card-body p-0">
+      <table class="table table-hover mb-0" style="font-size:0.875rem;">
+        <thead style="background:#f8f9fa;">
+          <tr>
+            <th class="px-3 py-2">Vaccine</th>
+            <th class="px-3 py-2">Vaccination Date</th>
+            <th class="px-3 py-2">Expiration Date</th>
+            <th class="px-3 py-2">Vet / Clinic</th>
+            <th class="px-3 py-2">Status</th>
+            <th class="px-3 py-2 text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rec in group.records %}
+          {% set is_latest = loop.first %}
+          <tr class="{{ 'table-success' if is_latest else '' }}">
+            <td class="px-3 py-2 fw-semibold">{{ rec.vaccine_name }}</td>
+            <td class="px-3 py-2">{{ rec.vaccination_date.strftime('%m/%d/%Y') if rec.vaccination_date else '—' }}</td>
+            <td class="px-3 py-2">
+              {{ rec.expiration_date.strftime('%m/%d/%Y') if rec.expiration_date else '—' }}
+              {% if rec.is_expired %}
+                <span class="badge bg-danger ms-1" style="font-size:0.7rem;">Expired</span>
+              {% endif %}
+            </td>
+            <td class="px-3 py-2 text-muted">{{ rec.veterinarian or '' }}{% if rec.clinic_name %}<span class="d-block" style="font-size:0.8rem;">{{ rec.clinic_name }}</span>{% endif %}</td>
+            <td class="px-3 py-2">
+              {% if is_latest %}
+                <span class="badge bg-success">Latest — Keep</span>
+              {% else %}
+                <span class="badge bg-secondary">Older</span>
+              {% endif %}
+            </td>
+            <td class="px-3 py-2 text-end">
+              {% if not is_latest %}
+              <form method="POST" action="{{ url_for('admin.delete_vacc_duplicate', record_id=rec.id) }}"
+                    onsubmit="return confirm('Remove this {{ rec.vaccine_name }} record (expires {{ rec.expiration_date.strftime('%m/%d/%Y') if rec.expiration_date else 'unknown' }}) for {{ group.pet.name }}?')">
+                <button type="submit" class="btn btn-sm btn-outline-danger py-0 px-2">
+                  <i class="fas fa-trash-alt me-1"></i>Remove
+                </button>
+              </form>
+              {% else %}
+              <span class="text-muted small">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+  {% endif %}
+
+</div>
+{% endblock %}

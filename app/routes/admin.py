@@ -10848,11 +10848,23 @@ def business_settings():
     settings = {key: _biz_setting(key) for key in _BUSINESS_SETTING_DEFAULTS}
     blackouts = BlackoutDate.query.order_by(BlackoutDate.start_date).all()
     addon_blackouts = AddonBlackout.query.order_by(AddonBlackout.start_date).all()
+
+    # Count duplicate vaccination records for the badge
+    from app.models import VaccinationRecord
+    from collections import defaultdict as _dd
+    _vr_all = VaccinationRecord.query.order_by(
+        VaccinationRecord.pet_id, VaccinationRecord.vaccine_name).all()
+    _vr_groups = _dd(list)
+    for _r in _vr_all:
+        _vr_groups[(_r.pet_id, _r.vaccine_name.strip().lower())].append(_r)
+    vacc_dup_count = sum(1 for _g in _vr_groups.values() if len(_g) > 1)
+
     return render_template('admin/business_settings.html', settings=settings, blackouts=blackouts,
                            addon_blackouts=addon_blackouts,
                            dropoff_hours=dropoff_hours, pickup_hours=pickup_hours,
                            lunch_hours=lunch_hours,
-                           boarding_days=_BOARDING_DAYS)
+                           boarding_days=_BOARDING_DAYS,
+                           vacc_dup_count=vacc_dup_count)
 
 
 @bp.route('/settings/hours-calendar')
@@ -10992,6 +11004,114 @@ def delete_hours_override(date_str):
         db.session.delete(rec)
         db.session.commit()
     return jsonify({'ok': True})
+
+
+@bp.route('/settings/vacc-duplicates')
+@login_required
+@admin_required
+def vacc_duplicates():
+    """List all pets with duplicate vaccination records for staff review."""
+    from app.models import VaccinationRecord, Pet, User
+    from collections import defaultdict
+
+    records = (
+        VaccinationRecord.query
+        .join(Pet, Pet.id == VaccinationRecord.pet_id)
+        .join(User, User.id == Pet.user_id)
+        .order_by(
+            VaccinationRecord.pet_id,
+            VaccinationRecord.vaccine_name,
+            VaccinationRecord.expiration_date.desc()
+        )
+        .all()
+    )
+
+    groups = defaultdict(list)
+    for rec in records:
+        key = (rec.pet_id, rec.vaccine_name.strip().lower())
+        groups[key].append(rec)
+
+    duplicate_groups = []
+    for (pet_id, _), recs in groups.items():
+        if len(recs) <= 1:
+            continue
+        recs_sorted = sorted(recs, key=lambda r: r.expiration_date, reverse=True)
+        pet   = recs_sorted[0].pet
+        owner = pet.owner if pet else None
+        duplicate_groups.append({
+            'pet':   pet,
+            'owner': owner,
+            'records': recs_sorted,  # index 0 = latest (suggested keep)
+        })
+
+    duplicate_groups.sort(key=lambda g: (
+        g['owner'].last_name if g['owner'] else '',
+        g['pet'].name        if g['pet']   else '',
+    ))
+
+    return render_template('admin/vacc_duplicates.html',
+                           duplicate_groups=duplicate_groups,
+                           total=len(duplicate_groups))
+
+
+@bp.route('/settings/vacc-duplicates/delete/<int:record_id>', methods=['POST'])
+@login_required
+@admin_required
+def delete_vacc_duplicate(record_id):
+    """Delete a specific vaccination record."""
+    from app.models import VaccinationRecord
+    rec = VaccinationRecord.query.get_or_404(record_id)
+    db.session.delete(rec)
+    db.session.commit()
+    flash(f'{rec.vaccine_name} record removed successfully.', 'success')
+    return redirect(url_for('admin.vacc_duplicates'))
+
+
+# Headless endpoint — called by Windows Task Scheduler monthly.
+# Checks for duplicate vaccination records and SMS's staff if any found.
+@bp.route('/settings/vacc-duplicates/scan', methods=['POST'])
+def vacc_duplicates_scan():
+    """Monthly scan: SMS staff if duplicate vaccination records exist."""
+    from app.models import VaccinationRecord, Pet
+    from collections import defaultdict
+
+    secret = current_app.config.get('REMINDER_SECRET', '')
+    if not secret or request.headers.get('X-Reminder-Secret') != secret:
+        return {'ok': False, 'error': 'Unauthorized'}, 403
+
+    records = VaccinationRecord.query.order_by(
+        VaccinationRecord.pet_id,
+        VaccinationRecord.vaccine_name,
+        VaccinationRecord.expiration_date.desc()
+    ).all()
+
+    groups = defaultdict(list)
+    for rec in records:
+        key = (rec.pet_id, rec.vaccine_name.strip().lower())
+        groups[key].append(rec)
+
+    dup_count = sum(1 for recs in groups.values() if len(recs) > 1)
+    pet_count = len([recs for recs in groups.values() if len(recs) > 1])
+
+    if dup_count == 0:
+        return {'ok': True, 'duplicates': 0, 'message': 'No duplicates found.'}
+
+    # SMS staff
+    try:
+        from app.sms_service import _send
+        domain = current_app.config.get('BUSINESS_DOMAIN', 'rufflife.app')
+        body = (
+            f"⚠️ Vaccination duplicate check: {dup_count} duplicate record(s) "
+            f"found across {pet_count} pet(s).\n\n"
+            f"Review and clean up at: https://{domain}/admin/settings/vacc-duplicates"
+        )
+        staff_phones = current_app.config.get('STAFF_ALERT_PHONES', [])
+        for phone in staff_phones:
+            _send(phone, body)
+    except Exception as e:
+        return {'ok': False, 'error': str(e)}, 500
+
+    return {'ok': True, 'duplicates': dup_count, 'pets_affected': pet_count}
 
 
 @bp.route('/settings/blackouts', methods=['POST'])
