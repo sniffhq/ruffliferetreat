@@ -154,7 +154,7 @@
                     {% endif %}
 
                     <!-- Vet Appointment Modal -->
-                    <div class="modal fade" id="vetApptModal" tabindex="-1">
+                    <div class="modal fade" id="vetApptModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false">
                       <div class="modal-dialog modal-sm">
                         <div class="modal-content">
                           <div class="modal-header py-2">
@@ -184,13 +184,17 @@
 
                     <script>
                     var _vetApptRecordId = null;
+                    var _vetApptModal = null;
                     function openVetApptModal(recordId, vaccineName, currentDate, currentNote) {
                         _vetApptRecordId = recordId;
                         document.getElementById('vetApptVaccineName').textContent = vaccineName + ' — enter your scheduled vet appointment date below.';
                         document.getElementById('vetApptDate').value = currentDate || '';
                         document.getElementById('vetApptNote').value = currentNote || '';
                         document.getElementById('vetApptError').style.display = 'none';
-                        new bootstrap.Modal(document.getElementById('vetApptModal')).show();
+                        if (!_vetApptModal) {
+                            _vetApptModal = new bootstrap.Modal(document.getElementById('vetApptModal'));
+                        }
+                        _vetApptModal.show();
                     }
                     document.getElementById('vetApptSaveBtn').addEventListener('click', function() {
                         var date = document.getElementById('vetApptDate').value;
