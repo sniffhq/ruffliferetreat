@@ -115,6 +115,7 @@
                                     <th>Date Given</th>
                                     <th>Expires</th>
                                     <th>Vet Appointment</th>
+                                    <th></th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -144,6 +145,15 @@
                                     </button>
                                     {% else %}
                                     <span class="text-muted small">—</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    {% if is_expired %}
+                                    <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2"
+                                            style="font-size:0.75rem;"
+                                            onclick="removeVaccRecord({{ v.id }}, '{{ v.vaccine_name }}')">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -293,6 +303,20 @@
 </div>
 
 <script>
+function removeVaccRecord(recordId, vaccineName) {
+    if (!confirm('Remove the expired ' + vaccineName + ' record? Staff will be notified. This cannot be undone.')) return;
+    fetch('/customer/pets/{{ pet.id }}/vaccinations/' + recordId + '/delete', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'}
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(data) {
+        if (data.ok) { window.location.reload(); }
+        else { alert(data.error || 'Could not remove record. Please try again.'); }
+    })
+    .catch(function() { alert('Connection error. Please try again.'); });
+}
+
 var _vetApptRecordId = null;
 var _vetApptModal = null;
 function openVetApptModal(recordId, vaccineName, currentDate, currentNote) {

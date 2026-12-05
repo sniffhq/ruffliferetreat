@@ -1155,6 +1155,51 @@ def available_times():
     return json.dumps(result), 200, {'Content-Type': 'application/json'}
 
 
+@bp.route('/pets/<int:pet_id>/vaccinations/<int:record_id>/delete', methods=['POST'])
+@login_required
+def delete_vaccination_record(pet_id, record_id):
+    """Customer removes an expired vaccination record. Staff are notified via SMS."""
+    from app.models import VaccinationRecord, Pet
+    from datetime import date as _date
+
+    pet = Pet.query.get_or_404(pet_id)
+    if pet.user_id != current_user.id:
+        return {'ok': False, 'error': 'Forbidden'}, 403
+
+    rec = VaccinationRecord.query.get_or_404(record_id)
+    if rec.pet_id != pet_id:
+        return {'ok': False, 'error': 'Not found'}, 404
+
+    # Only allow deletion of expired records
+    if not rec.is_expired:
+        return {'ok': False, 'error': 'Only expired records can be removed.'}, 400
+
+    vaccine_name   = rec.vaccine_name
+    expiration_str = rec.expiration_date.strftime('%m/%d/%Y') if rec.expiration_date else 'unknown'
+
+    db.session.delete(rec)
+    db.session.commit()
+
+    # Notify staff
+    try:
+        from app.sms_service import _send
+        staff_phones = current_app.config.get('STAFF_ALERT_PHONES', [])
+        owner = current_user
+        body = (
+            f"📋 Vaccination record removed by customer:\n"
+            f"Pet: {pet.name}\n"
+            f"Owner: {owner.first_name} {owner.last_name}\n"
+            f"Vaccine: {vaccine_name} (expired {expiration_str})\n"
+            f"Review: rufflife.app/admin/pet/{pet_id}"
+        )
+        for phone in staff_phones:
+            _send(phone, body)
+    except Exception:
+        pass  # Don't fail the delete if SMS errors
+
+    return {'ok': True}
+
+
 @bp.route('/pets/<int:pet_id>/vaccinations/<int:record_id>/vet-appt', methods=['POST'])
 @login_required
 def save_vet_appt(pet_id, record_id):
