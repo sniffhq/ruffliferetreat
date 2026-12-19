@@ -148,6 +148,29 @@ class Pet(db.Model):
                 return True
         return False
 
+    # Required vaccines and the name variants that satisfy each one
+    REQUIRED_VACCINES = {
+        'Rabies':     ('rabies',),
+        'DHPP':       ('dhpp', 'da2pp', 'dapp', 'dhlpp', 'dhp', 'distemper'),
+        'Bordetella': ('bordetella', 'kennel cough'),
+    }
+
+    @property
+    def missing_required_vaccines(self):
+        """Required vaccines with no CURRENT (unexpired) record. Empty list if the pet has
+        no records at all (that case is covered by has_no_vaccinations)."""
+        if not self.vaccination_records:
+            return []
+        missing = []
+        for label, variants in self.REQUIRED_VACCINES.items():
+            has_current = any(
+                not r.is_expired and any(v in (r.vaccine_name or '').lower() for v in variants)
+                for r in self.vaccination_records
+            )
+            if not has_current:
+                missing.append(label)
+        return missing
+
     @property
     def has_no_vaccinations(self):
         """True if the pet has no vaccination records on file at all."""

@@ -51,7 +51,7 @@
                         <!-- Name -->
                         <td>
                             <strong>{{ pet.name }}</strong>
-                            {% if pet.has_no_vaccinations %}<span class="badge bg-danger ms-1" title="No vaccine records on file"><i class="fas fa-syringe me-1"></i>No Vaccines</span>{% elif pet.vacc_expiring_soon %}
+                            {% if pet.has_no_vaccinations %}<span class="badge bg-danger ms-1" title="No vaccine records on file"><i class="fas fa-syringe me-1"></i>No Vaccines</span>{% elif pet.missing_required_vaccines %}<span class="badge bg-warning text-dark ms-1" title="Missing current required vaccines: {{ pet.missing_required_vaccines|join(', ') }}"><i class="fas fa-syringe me-1"></i>Missing: {{ pet.missing_required_vaccines|join(', ') }}</span>{% elif pet.vacc_expiring_soon %}
                             <span class="badge bg-warning text-dark ms-1" title="Vaccination expired or expiring soon"><i class="fas fa-exclamation-triangle"></i> Vacc</span>
                             {% endif %}
                             <div class="text-muted small">ID: #{{ pet.id }}</div>

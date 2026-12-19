@@ -16,6 +16,13 @@
     </div>
     {% endif %}
 
+    {% if booking.pet.missing_required_vaccines %}
+    <div class="alert alert-warning d-flex align-items-center gap-3 mb-4 py-3" role="alert" style="border-left: 5px solid #ffc107;">
+        <i class="fas fa-syringe fa-lg flex-shrink-0"></i>
+        <div><strong>{{ booking.pet.name }} is missing current required vaccines: {{ booking.pet.missing_required_vaccines|join(', ') }}.</strong> Verify before admitting.</div>
+    </div>
+    {% endif %}
+
     {% if booking.pet.staff_alert %}
     <!-- Staff Alert Banner -->
     <div class="alert alert-danger d-flex align-items-start gap-3 mb-4 py-3" role="alert"
