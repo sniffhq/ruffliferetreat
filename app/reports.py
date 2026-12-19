@@ -113,14 +113,16 @@ def vaccination_status_report():
             elif vax_record.days_until_expiration <= days_threshold:
                 pet_vaccination_data[pet_key]['has_expiring'] = True
     
-    # Check for missing required vaccinations (Rabies, DHPP, Bordetella)
-    required_vaccines = ['Rabies', 'DHPP', 'Bordetella']
+    # Missing required vaccines — same rules as the badges (current records only,
+    # name variants like DA2PP count as DHPP). Pets with no records miss all three.
     for pet_data in pet_vaccination_data.values():
-        existing_vaccines = [v['record'].vaccine_name for v in pet_data['vaccinations']]
-        for required in required_vaccines:
-            if not any(required.lower() in existing.lower() for existing in existing_vaccines):
-                pet_data['missing_required'].append(required)
-    
+        p = pet_data['pet']
+        pet_data['total_records'] = len(pet_data['vaccinations'])
+        pet_data['missing_required'] = (
+            p.missing_required_vaccines if p.vaccination_records
+            else list(Pet.REQUIRED_VACCINES.keys())
+        )
+
     # Apply filters
     if status_filter != 'all':
         filtered_data = {}
@@ -134,9 +136,12 @@ def vaccination_status_report():
                 data['vaccinations'] = [v for v in data['vaccinations']
                                         if not v['is_expired'] and v['days_until_expiration'] <= days_threshold]
                 filtered_data[pet_id] = data
-            elif status_filter == 'current' and not data['has_expired'] and not data['has_expiring']:
+            elif (status_filter == 'current' and data['vaccinations']
+                  and not data['has_expired'] and not data['has_expiring']):
                 filtered_data[pet_id] = data
             elif status_filter == 'missing' and data['missing_required']:
+                # Show the gap, not the records the pet does have
+                data['vaccinations'] = []
                 filtered_data[pet_id] = data
         pet_vaccination_data = filtered_data
     

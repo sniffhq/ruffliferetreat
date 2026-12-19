@@ -177,7 +177,11 @@
                                     <td><strong>{{ pet.name }}</strong></td>
                                     <td>{{ pet.breed or 'N/A' }}</td>
                                     <td colspan="6">
+                                        {% if data.total_records == 0 %}
                                         <span class="badge bg-secondary">No Vaccination Records</span>
+                                        {% else %}
+                                        <span class="badge bg-warning text-dark">Missing Required Vaccines</span>
+                                        {% endif %}
                                         {% if data.missing_required %}
                                             <span class="text-danger ms-2">
                                                 Missing: {{ data.missing_required|join(', ') }}
