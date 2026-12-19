@@ -168,6 +168,78 @@ def send_customer_alerts(app, threshold, records):
                 logger.error(f'Failed to send vaccination alert to owner {owner_id}: {e}')
 
 
+NO_VACC_LOOKAHEAD_DAYS = 3
+
+
+def send_no_vaccine_alert(app):
+    """
+    Staff-only daily nudge: pets with NO vaccination records, or missing a current
+    required vaccine (Rabies, DHPP, Bordetella), who are
+    currently boarding or have a boarding/appointment in the next
+    NO_VACC_LOOKAHEAD_DAYS days. Returns the number of pets flagged.
+    """
+    from datetime import timedelta
+    from app.models import Boarding, Appointment, Pet
+
+    with app.app_context():
+        today  = date.today()
+        cutoff = today + timedelta(days=NO_VACC_LOOKAHEAD_DAYS)
+        flagged = {}  # pet_id -> {'pet': name, 'owner': name, 'when': str}
+
+        def _add(pet, when):
+            if not pet or pet.id in flagged:
+                return
+            if not pet.vaccination_records:
+                issue = 'NO vaccine records'
+            elif pet.missing_required_vaccines:
+                issue = 'missing ' + ', '.join(pet.missing_required_vaccines)
+            else:
+                return
+            owner = pet.owner
+            flagged[pet.id] = {
+                'pet':   pet.name,
+                'owner': f'{owner.first_name} {owner.last_name}' if owner else 'Unknown',
+                'when':  when,
+                'issue': issue,
+            }
+
+        boardings = Boarding.query.filter(
+            Boarding.status.in_(['scheduled', 'active']),
+            Boarding.check_in_date <= cutoff,
+        ).all()
+        for b in boardings:
+            when = 'boarding now' if b.check_in_date <= today else \
+                   f"boarding {b.check_in_date.strftime('%m/%d')}"
+            _add(b.pet, when)
+
+        appts = Appointment.query.filter(
+            Appointment.appointment_date >= today,
+            Appointment.appointment_date <= cutoff,
+            ~Appointment.status.in_(['cancelled', 'completed', 'denied', 'rejected']),
+        ).all()
+        for a in appts:
+            _add(a.pet, f"appt {a.appointment_date.strftime('%m/%d')}")
+
+        if not flagged:
+            return 0
+
+        from app.sms_service import _send
+        lines = [f"\U0001F489 {len(flagged)} pet(s) with missing vaccine records:\n"]
+        for f in flagged.values():
+            lines.append(f"\u2022 {f['pet']} ({f['owner']}) \u2014 {f['issue']}, {f['when']}")
+        body = '\n'.join(lines)
+        body += f"\n\nReview: https://{app.config.get('BUSINESS_DOMAIN', 'rufflife.app')}/admin/pets"
+
+        for phone in app.config.get('STAFF_ALERT_PHONES', []):
+            try:
+                _send(phone, body)
+            except Exception as e:
+                logger.error(f'Failed to send no-vaccine alert to {phone}: {e}')
+
+        logger.info(f'No-vaccine alert: {len(flagged)} pet(s) flagged.')
+        return len(flagged)
+
+
 def run_vaccination_check(app):
     """
     Main entry point. Runs all threshold checks and sends all alerts.
@@ -183,6 +255,8 @@ def run_vaccination_check(app):
             send_customer_alerts(app, threshold, records)
             summary[threshold] = len(records)
             logger.info(f'Vaccination alert: {len(records)} records expiring in {threshold} days — alerts sent.')
+
+        summary['no_vaccines'] = send_no_vaccine_alert(app)
 
     return summary
 
@@ -211,4 +285,7 @@ if __name__ == '__main__':
 
     summary = run_vaccination_check(flask_app)
     for threshold, count in summary.items():
-        print(f'{threshold}-day alerts: {count} vaccination(s) expiring')
+        if threshold == 'no_vaccines':
+            print(f'No-vaccine alert: {count} pet(s) flagged')
+        else:
+            print(f'{threshold}-day alerts: {count} vaccination(s) expiring')
