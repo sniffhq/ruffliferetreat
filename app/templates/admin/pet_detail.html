@@ -452,6 +452,12 @@ document.addEventListener('DOMContentLoaded', function() {
                         </button>
                     </div>
                     {% endif %}
+                    {% if pet.has_no_vaccinations %}
+                    <div class="alert alert-danger d-flex align-items-center mb-3" role="alert">
+                        <i class="fas fa-syringe me-2"></i>
+                        <div><strong>No vaccination records on file.</strong> Request records from the owner before boarding or daycare.</div>
+                    </div>
+                    {% endif %}
                     {% if pet.vacc_expiring_soon %}
                     {% set has_expired_vacc = pet.vacc_expiring_records | selectattr('is_expired') | list %}
                     <div class="alert {{ 'alert-danger' if has_expired_vacc else 'alert-warning' }} d-flex align-items-center justify-content-between mb-3" role="alert">

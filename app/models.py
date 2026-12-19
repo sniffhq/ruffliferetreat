@@ -149,6 +149,11 @@ class Pet(db.Model):
         return False
 
     @property
+    def has_no_vaccinations(self):
+        """True if the pet has no vaccination records on file at all."""
+        return len(self.vaccination_records) == 0
+
+    @property
     def vacc_expiring_records(self):
         """Return vaccination records that are expired or expiring within 60 days."""
         return [r for r in self.vaccination_records
