@@ -211,6 +211,38 @@
     </div>
     {% endif %}
 
+    <!-- ── Vaccine Gaps ───────────────────────────────────────────────────── -->
+    {% if vacc_gaps %}
+    <div class="card shadow-sm mb-4 border-warning">
+        <div class="card-header d-flex align-items-center justify-content-between py-2" style="background:#fffbeb;">
+            <h6 class="mb-0 fw-bold" style="color:#92400e;">
+                <i class="fas fa-syringe me-2"></i>Vaccine Gaps
+                <span class="text-muted fw-normal small ms-1">boarding, daycare &amp; appointments in the next 7 days</span>
+            </h6>
+            <span class="badge bg-warning text-dark">{{ vacc_gaps|length }}</span>
+        </div>
+        <div class="card-body p-0">
+            {% for g in vacc_gaps %}
+            {% set p = g.pet %}
+            <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom border-light">
+                <span class="small">
+                    <strong>{{ p.name }}</strong>
+                    {% if p.owner %}<span class="text-muted">({{ p.owner.first_name }} {{ p.owner.last_name }})</span>{% endif %}
+                    {% if not p.vaccination_records %}
+                    <span class="badge bg-danger ms-1">No Vaccines</span>
+                    {% else %}
+                    <span class="badge bg-warning text-dark ms-1">Missing: {{ p.missing_required_vaccines|join(', ') }}</span>
+                    {% endif %}
+                    <span class="text-muted ms-1">{{ g.sources|join(' · ') }}</span>
+                </span>
+                <a href="{{ url_for('admin.pet_detail', pet_id=p.id) }}"
+                   class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:0.72rem;">View Pet</a>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Pin day note -->
     <div class="mb-3 d-flex justify-content-end">
         <button class="btn btn-sm btn-outline-secondary" onclick="openDayNoteModal()">

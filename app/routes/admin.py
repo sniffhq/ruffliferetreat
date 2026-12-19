@@ -2510,6 +2510,37 @@ def ops_dashboard():
             )
         ).order_by(_Appt.appointment_date.asc()).all()
 
+    # 5. Pets with no vaccines / missing required vaccines who are here or coming soon:
+    #    boarding (active, or scheduled within 7 days), active daycare, appointments within 7 days
+    _soon = real_today + _td(days=7)
+    _vacc_gap_map = {}  # pet_id -> {'pet': Pet, 'sources': [..]}
+
+    def _gap_add(_pet, _src):
+        if not _pet or not _pet.is_active:
+            return
+        if _pet.vaccination_records and not _pet.missing_required_vaccines:
+            return
+        _e = _vacc_gap_map.setdefault(_pet.id, {'pet': _pet, 'sources': []})
+        if _src not in _e['sources']:
+            _e['sources'].append(_src)
+
+    for _b in Boarding.query.filter(
+            Boarding.status.in_(['active', 'scheduled']),
+            Boarding.check_in_date <= _soon,
+            Boarding.check_out_date >= real_today).all():
+        _gap_add(_b.pet, 'Boarding' if _b.check_in_date <= real_today
+                 else 'Boarding ' + _b.check_in_date.strftime('%b') + ' ' + str(_b.check_in_date.day))
+    for _enr in DaycareEnrollment.query.filter_by(active=True).all():
+        _gap_add(_enr.pet, 'Daycare')
+    for _ap in _Appt.query.filter(
+            _Appt.appointment_date >= real_today,
+            _Appt.appointment_date <= _soon,
+            ~_Appt.status.in_(['cancelled', 'completed', 'denied', 'rejected'])).all():
+        _gap_add(_ap.pet, 'Appt ' + _ap.appointment_date.strftime('%b') + ' ' + str(_ap.appointment_date.day))
+
+    vacc_gaps = sorted(_vacc_gap_map.values(),
+                       key=lambda e: (bool(e['pet'].vaccination_records), e['pet'].name.lower()))
+
     # ── All pets (walk-in modal) ──────────────────────────────────────────────
     all_pets = (Pet.query.join(User, Pet.user_id == User.id)
                 .filter(User.is_active == True)
@@ -2552,7 +2583,8 @@ def ops_dashboard():
                            uninvoiced_checkouts=uninvoiced_checkouts,
                            vacc_expiring_soon=vacc_expiring_soon,
                            floating_daycare=floating_daycare,
-                           pending_approvals=pending_approvals)
+                           pending_approvals=pending_approvals,
+                           vacc_gaps=vacc_gaps)
 
 
 # ── OpsNote AJAX ─────────────────────────────────────────────────────────────
