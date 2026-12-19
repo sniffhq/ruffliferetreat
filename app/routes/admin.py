@@ -6607,8 +6607,8 @@ def sms_broadcast():
                 )
                 .distinct()
                 .all())
-            label = (f'Boarding guests {date_from.strftime("%b %-d")}–'
-                     f'{date_to.strftime("%b %-d, %Y")}')
+            label = (f'Boarding guests {date_from.strftime("%b")} {date_from.day}–'
+                     f'{date_to.strftime("%b")} {date_to.day}, {date_to.year}')
             # Encode dates into audience string for the confirm hidden field
             audience = f'boarding_dates|{date_from}|{date_to}'
         elif audience and audience.startswith('boarding_dates|'):
@@ -6627,8 +6627,8 @@ def sms_broadcast():
                 )
                 .distinct()
                 .all())
-            label = (f'Boarding guests {date_from.strftime("%b %-d")}–'
-                     f'{date_to.strftime("%b %-d, %Y")}')
+            label = (f'Boarding guests {date_from.strftime("%b")} {date_from.day}–'
+                     f'{date_to.strftime("%b")} {date_to.day}, {date_to.year}')
         else:
             flash('Invalid audience selection.', 'danger')
             return redirect(url_for('admin.sms_broadcast'))
@@ -6756,7 +6756,7 @@ def send_boarding_reminders():
             continue
 
         pet_name   = b.pet.name if b.pet else 'your pet'
-        time_label = _dt.strptime(b.check_in_time, '%H:%M').strftime('%-I:%M %p')
+        time_label = _dt.strptime(b.check_in_time, '%H:%M').strftime('%I:%M %p').lstrip('0')
         body = (
             f"Hi {customer.first_name}! Just a reminder that {pet_name}'s "
             f"boarding drop-off at Ruff Life Retreat is today at {time_label}. "
@@ -6860,7 +6860,7 @@ def send_boarding_reminders_auto():
             continue
 
         pet_name   = b.pet.name if b.pet else 'your pet'
-        time_label = _dt.strptime(b.check_in_time, '%H:%M').strftime('%-I:%M %p')
+        time_label = _dt.strptime(b.check_in_time, '%H:%M').strftime('%I:%M %p').lstrip('0')
         body = (
             f"Hi {customer.first_name}! Just a reminder that {pet_name}'s "
             f"boarding drop-off at Ruff Life Retreat is today at {time_label}. "
