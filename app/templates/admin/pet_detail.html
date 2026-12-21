@@ -590,7 +590,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="row g-3">
                         <div class="col-12">
                             <label class="form-label fw-bold">Vaccine Name <span class="text-danger">*</span></label>
-                            <input type="text" name="vaccine_name" class="form-control"
+                            <input type="text" name="vaccine_name" class="form-control" list="vaxNameList"
                                    value="{{ vax.vaccine_name }}" required>
                         </div>
                         <div class="col-md-6">
@@ -660,6 +660,15 @@ document.addEventListener('DOMContentLoaded', function() {
 </div>
 {% endfor %}
 <!-- Add Vaccination Modal -->
+<datalist id="vaxNameList">
+    <option value="Rabies">
+    <option value="DHPP">
+    <option value="Bordetella">
+    <option value="Leptospirosis">
+    <option value="Lyme">
+    <option value="Canine Influenza">
+</datalist>
+
 <div class="modal fade" id="addVaxModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -673,8 +682,8 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="row g-3">
                         <div class="col-12">
                             <label class="form-label fw-bold">Vaccine Name <span class="text-danger">*</span></label>
-                            <input type="text" name="vaccine_name" class="form-control"
-                                   placeholder="e.g. Rabies, DHPP, Bordetella" required>
+                            <input type="text" name="vaccine_name" class="form-control" list="vaxNameList"
+                                   placeholder="Pick from the list or type a name" autocomplete="off" required>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold">Date Given</label>

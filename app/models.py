@@ -2,6 +2,7 @@ from datetime import datetime
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_login import UserMixin
 from app import db
+from sqlalchemy.orm import validates as db_validates
 
 class User(UserMixin, db.Model):
     __tablename__ = 'user'
@@ -76,6 +77,48 @@ class ServiceType(db.Model):
     
     def __repr__(self):
         return f'<ServiceType {self.name}>'
+
+
+def _vaccine_name_matches(name, variants):
+    """True if a free-text vaccine name matches one of the variants. Tolerates typos
+    (e.g. 'Bordatella', 'Rabbies') by fuzzy-matching each word in the name."""
+    import re
+    from difflib import SequenceMatcher
+    text = (name or '').lower()
+    if any(v in text for v in variants):
+        return True
+    for token in re.findall(r'[a-z0-9]+', text):
+        if len(token) < 4:
+            continue
+        for v in variants:
+            if len(v) >= 4 and SequenceMatcher(None, token, v).ratio() >= 0.8:
+                return True
+    return False
+
+
+# Standard vaccine names offered in forms; free text is still allowed.
+STANDARD_VACCINES = ['Rabies', 'DHPP', 'Bordetella', 'Leptospirosis', 'Lyme', 'Canine Influenza']
+
+_VACCINE_ALIASES = {
+    'Rabies':           ('rabies',),
+    'DHPP':             ('dhpp', 'da2pp', 'dapp', 'dhlpp', 'dhp', 'distemper'),
+    'Bordetella':       ('bordetella', 'kennel cough'),
+    'Leptospirosis':    ('leptospirosis', 'lepto'),
+    'Lyme':             ('lyme',),
+    'Canine Influenza': ('influenza', 'cive', 'civ'),
+}
+
+
+def normalize_vaccine_name(name):
+    """Map a free-text vaccine name to its standard name when it clearly matches
+    (fixes typos like 'Bordatella'); otherwise return it trimmed, unchanged."""
+    cleaned = (name or '').strip()
+    if not cleaned:
+        return cleaned
+    for standard, variants in _VACCINE_ALIASES.items():
+        if _vaccine_name_matches(cleaned, variants):
+            return standard
+    return cleaned
 
 
 class Pet(db.Model):
@@ -164,7 +207,7 @@ class Pet(db.Model):
         missing = []
         for label, variants in self.REQUIRED_VACCINES.items():
             has_current = any(
-                not r.is_expired and any(v in (r.vaccine_name or '').lower() for v in variants)
+                not r.is_expired and _vaccine_name_matches(r.vaccine_name, variants)
                 for r in self.vaccination_records
             )
             if not has_current:
@@ -409,6 +452,10 @@ class VaccinationRecord(db.Model):
     # Relationships
     pet = db.relationship('Pet', back_populates='vaccination_records')
     
+    @db_validates('vaccine_name')
+    def _normalize_vaccine_name(self, key, value):
+        return normalize_vaccine_name(value)
+
     @property
     def is_expired(self):
         """Check if vaccination is expired"""
