@@ -590,8 +590,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="row g-3">
                         <div class="col-12">
                             <label class="form-label fw-bold">Vaccine Name <span class="text-danger">*</span></label>
-                            <input type="text" name="vaccine_name" class="form-control" list="vaxNameList"
-                                   value="{{ vax.vaccine_name }}" required>
+                            {% with current=vax.vaccine_name, uid='e' ~ vax.id %}{% include 'admin/_vax_name_field.html' %}{% endwith %}
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold">Date Given</label>
@@ -660,14 +659,16 @@ document.addEventListener('DOMContentLoaded', function() {
 </div>
 {% endfor %}
 <!-- Add Vaccination Modal -->
-<datalist id="vaxNameList">
-    <option value="Rabies">
-    <option value="DHPP">
-    <option value="Bordetella">
-    <option value="Leptospirosis">
-    <option value="Lyme">
-    <option value="Canine Influenza">
-</datalist>
+<script>
+function toggleVaxOther(sel) {
+    var other = sel.parentElement.querySelector('input[name="other_vaccine_name"]');
+    if (!other) return;
+    var show = sel.value === 'Other';
+    other.style.display = show ? '' : 'none';
+    other.required = show;
+    if (!show) other.value = '';
+}
+</script>
 
 <div class="modal fade" id="addVaxModal" tabindex="-1">
     <div class="modal-dialog">
@@ -682,8 +683,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     <div class="row g-3">
                         <div class="col-12">
                             <label class="form-label fw-bold">Vaccine Name <span class="text-danger">*</span></label>
-                            <input type="text" name="vaccine_name" class="form-control" list="vaxNameList"
-                                   placeholder="Pick from the list or type a name" autocomplete="off" required>
+                            {% with current='', uid='add' %}{% include 'admin/_vax_name_field.html' %}{% endwith %}
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-bold">Date Given</label>

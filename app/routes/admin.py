@@ -5994,6 +5994,14 @@ def upload_pet_photo(pet_id):
     return redirect(url_for('admin.pet_detail', pet_id=pet_id))
 
 
+def _vax_name_from_form():
+    """Vaccine name from the staff form; uses the free-text box when 'Other' is selected."""
+    name = request.form.get('vaccine_name', '').strip()
+    if name == 'Other':
+        name = request.form.get('other_vaccine_name', '').strip()
+    return name
+
+
 @bp.route('/pets/<int:pet_id>/vaccinations/add', methods=['POST'])
 @login_required
 @admin_required
@@ -6012,7 +6020,7 @@ def add_vaccination(pet_id):
 
     rec = VaccinationRecord(
         pet_id           = pet_id,
-        vaccine_name     = request.form.get('vaccine_name', '').strip(),
+        vaccine_name     = _vax_name_from_form(),
         vaccination_date = datetime.strptime(vax_date, '%Y-%m-%d').date() if vax_date else None,
         expiration_date  = datetime.strptime(exp_date, '%Y-%m-%d').date() if exp_date else None,
         veterinarian     = request.form.get('administered_by', '').strip() or None,
@@ -6155,7 +6163,7 @@ def edit_vaccination(rec_id):
     vax_date = request.form.get('vaccination_date', '').strip()
     exp_date = request.form.get('expiration_date', '').strip()
 
-    rec.vaccine_name     = request.form.get('vaccine_name', '').strip() or rec.vaccine_name
+    rec.vaccine_name     = _vax_name_from_form() or rec.vaccine_name
     rec.vaccination_date = datetime.strptime(vax_date, '%Y-%m-%d').date() if vax_date else rec.vaccination_date
     rec.expiration_date  = datetime.strptime(exp_date, '%Y-%m-%d').date() if exp_date else rec.expiration_date
     rec.veterinarian     = request.form.get('administered_by', '').strip() or None

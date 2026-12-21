@@ -1,0 +1,13 @@
+{# Vaccine name dropdown with "Other" free-text. Expects: current (str, '' for new), uid (unique id suffix) #}
+{% set _std = ['Rabies', 'DHPP', 'Bordetella', 'Leptospirosis', 'Lyme', 'Canine Influenza'] %}
+{% set _is_other = current and current not in _std %}
+<select name="vaccine_name" class="form-select" required onchange="toggleVaxOther(this)">
+    <option value="">— Select vaccine —</option>
+    {% for n in _std %}
+    <option value="{{ n }}" {% if current == n %}selected{% endif %}>{{ n }}{% if n == 'DHPP' %} (Distemper/Parvo){% elif n == 'Bordetella' %} (Kennel Cough){% endif %}</option>
+    {% endfor %}
+    <option value="Other" {% if _is_other %}selected{% endif %}>Other</option>
+</select>
+<input type="text" name="other_vaccine_name" id="otherVax{{ uid }}" class="form-control mt-2"
+       placeholder="Specify vaccine name" value="{{ current if _is_other else '' }}"
+       style="{% if not _is_other %}display:none;{% endif %}" {% if _is_other %}required{% endif %}>
